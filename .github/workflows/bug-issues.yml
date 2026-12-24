@@ -1,0 +1,43 @@
+name: Create issues from CodeQL
+
+on:
+  workflow_run:
+    workflows: [CodeQL]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  security-events: read
+  issues: write
+
+jobs:
+  issues:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const alerts = await github.paginate(
+              github.rest.codeScanning.listAlertsForRepo,
+              { owner, repo, state: 'open', ref: 'refs/heads/main', per_page: 100 });
+            const issues = await github.paginate(
+              github.rest.issues.listForRepo,
+              { owner, repo, state: 'all', labels: 'codeql', per_page: 100 });
+            const seen = new Set(issues.map(i => i.title));
+            let made = 0;
+
+            for (const a of alerts) {
+              // Keep security flaws out of public issues
+              if (a.rule.security_severity_level) continue;
+              const title = `[CodeQL #${a.number}] ${a.rule.description}`;
+              if (seen.has(title)) continue;
+              const loc = a.most_recent_instance.location;
+              await github.rest.issues.create({
+                owner, repo, title, labels: ['codeql', 'bug'],
+                body: `File: \`${loc.path}\` line ${loc.start_line}\n\n${a.most_recent_instance.message.text}\n\n${a.html_url}`
+              });
+              if (++made === 20) break;   // avoid flooding
+            }
