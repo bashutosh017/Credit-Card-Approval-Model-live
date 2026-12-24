@@ -1,0 +1,29 @@
+name: Repo & Log Hygiene
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for tracked log files
+        run: |
+          if git ls-files | grep -E '^logs/.*\.(log|csv|json|txt)$'; then
+            echo "Tracked log files detected. Add logs/ to .gitignore."
+            exit 1
+          fi
+
+      - name: Audit Python dependencies
+        uses: astral-sh/setup-uv@v4
+      - run: uvx pip-audit -r requirements.txt || true
