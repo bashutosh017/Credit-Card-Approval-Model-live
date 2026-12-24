@@ -53,6 +53,37 @@ jobs:
           print(f"Loaded model ({type(model).__name__}) with {len(features)} features.")
           EOF
 
+      - name: Smoke-test website and prediction endpoint
+        env:
+          LOG_DIR: ${{ runner.temp }}/smoke-test-logs
+        run: |
+          uv run python - <<'PY'
+          from app import app
+
+          client = app.test_client()
+          for path in ("/", "/docs", "/check"):
+              response = client.get(path)
+              assert response.status_code == 200, f"{path} returned {response.status_code}"
+              assert "text/html" in response.content_type, f"{path} did not return HTML"
+
+          response = client.post(
+              "/predict",
+              json={
+                  "age": 35,
+                  "city_tier": 1,
+                  "salary": 50000,
+                  "cibil_score": 750,
+                  "foir_score": 30,
+                  "employment_type": "Working",
+              },
+          )
+          assert response.status_code == 200, response.get_json()
+          result = response.get_json()
+          assert isinstance(result["approved"], bool)
+          assert 0 <= result["probability"] <= 1
+          print("Website routes and prediction endpoint are responding.")
+          PY
+
       - name: Run pytest (if tests exist)
         run: |
           if [ -d "tests" ]; then
