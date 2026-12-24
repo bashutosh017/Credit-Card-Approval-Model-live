@@ -1,0 +1,58 @@
+name: CI & Model Smoke Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync --frozen || uv pip install --system -r requirements.txt
+
+      - name: Lint & format check
+        run: |
+          uvx ruff check .
+          uvx ruff format --check .
+
+      - name: Verify model artifacts & feature schema
+        run: |
+          uv run python - <<'EOF'
+          import pickle
+          from pathlib import Path
+
+          model_path = Path("Lightgbm_credit2.pkl")
+          schema_path = Path("Model_feature2.pkl")
+
+          assert model_path.exists(), "Missing Lightgbm_credit2.pkl"
+          assert schema_path.exists(), "Missing Model_feature2.pkl"
+
+          with model_path.open("rb") as f:
+              model = pickle.load(f)
+          with schema_path.open("rb") as f:
+              features = pickle.load(f)
+
+          assert hasattr(model, "predict") or hasattr(model, "predict_proba"), "Invalid model object"
+          assert len(features) > 0, "Feature schema is empty"
+          print(f"Loaded model ({type(model).__name__}) with {len(features)} features.")
+          EOF
+
+      - name: Run pytest (if tests exist)
+        run: |
+          if [ -d "tests" ]; then
+            uv run pytest -q
+          else
+            echo "No tests/ directory found; skipping pytest."
+          fi
