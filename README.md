@@ -121,3 +121,14 @@ Directory structure:
         ├── check.html
         ├── docs.html
         └── index.html
+<!-- bot:start -->
+## Code health
+
+| Check | Result |
+|---|---|
+| Python | ✅ Passed |
+| TypeScript | ➖ Not found |
+| Rust | ➖ Not found |
+
+Last checked: 25 Dec 2026, 09:21 UTC
+<!-- bot:end -->
