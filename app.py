@@ -175,10 +175,10 @@ def predict():
         log.info("[%s] Validation failed: %s", request_id, e)
         record_blackbox(
             request_id=request_id, client_ip=client_ip, status="rejected",
-            reason=str(e), raw_payload=payload,
+            reason="Validation failed", raw_payload=payload,
             duration_ms=round((time.monotonic() - started) * 1000, 2),
         )
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": "Invalid request payload."}), 400
 
     try:
         approved, probability_approved = run_model(parsed_features)
